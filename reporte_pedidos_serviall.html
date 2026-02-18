@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reporte de Pedidos - Serviall</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+        }
+        .header-serviall {
+            background: white;
+            padding: 15px 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo-serviall { font-size: 2rem; font-weight: 700; color: #ED3E44; letter-spacing: -1px; }
+        .tagline { color: #666; font-size: 0.8rem; }
+        .container { max-width: 1600px; margin: 0 auto; padding: 20px 15px; }
+
+        .upload-section {
+            background: white; border-radius: 6px; padding: 20px;
+            margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+        .upload-section h2 { font-size: 1.1rem; color: #333; margin-bottom: 12px; }
+        .file-input {
+            width: 100%; padding: 12px; border: 2px dashed #ED3E44;
+            border-radius: 6px; background: #fff; cursor: pointer;
+            font-size: 0.85rem; transition: all 0.3s;
+        }
+        .file-input:hover { background: #fff5f5; }
+
+        /* ===== MÓDULO DIFOT ===== */
+        .difot-module {
+            background: white; border-radius: 8px; padding: 25px;
+            margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+            border-top: 4px solid #D50032;
+        }
+        .difot-header {
+            display: flex; justify-content: space-between;
+            align-items: flex-start; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;
+        }
+        .difot-titulo { font-size: 1.4rem; font-weight: 800; color: #333; }
+        .difot-titulo span { color: #D50032; }
+
+        .difot-meses-resumen {
+            display: flex; flex-wrap: wrap;
+            gap: 10px; margin-bottom: 20px; align-items: stretch;
+        }
+        .difot-mes-card {
+            border: 2px solid #e5e7eb; border-radius: 8px; padding: 12px 16px;
+            text-align: center; cursor: pointer; transition: all 0.2s;
+            position: relative; overflow: hidden; min-width: 120px;
+        }
+        .difot-mes-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .difot-mes-card.active { border-color: #D50032; box-shadow: 0 4px 12px rgba(213,0,50,0.2); }
+        .difot-mes-card.proyectado { opacity: 0.75; border-style: dashed; }
+        .difot-mes-card.proyectado .difot-mes-card-pct { color: #6b7280 !important; }
+        .difot-mes-card.proyectado .difot-mes-card-bar { background: #9ca3af !important; }
+        .difot-mes-card.proyectado:hover { opacity: 1; }
+        .difot-mes-card-titulo { font-size: 0.75rem; font-weight: 700; color: #555; margin-bottom: 6px; text-transform: uppercase; }
+        .difot-mes-card-pct { font-size: 2rem; font-weight: 900; line-height: 1; }
+        .difot-mes-card-lineas { font-size: 0.65rem; color: #888; margin-top: 4px; }
+        .difot-mes-card-bar {
+            position: absolute; bottom: 0; left: 0;
+            height: 4px; border-radius: 0 0 6px 6px; transition: width 0.8s ease;
+        }
+
+        .difot-detalle {
+            background: #f9fafb; border-radius: 8px; padding: 20px;
+        }
+        .difot-detalle-titulo {
+            font-size: 1rem; font-weight: 700; color: #333; margin-bottom: 15px;
+        }
+        .difot-grid {
+            display: flex; align-items: flex-start; gap: 24px;
+        }
+        .difot-gauges-col {
+            display: flex; flex-direction: column; gap: 16px; align-items: flex-start; flex-shrink: 0;
+        }
+        .difot-gauge-block {
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+        }
+        .difot-gauge-block-label {
+            font-size: 0.65rem; font-weight: 800; text-transform: uppercase;
+            letter-spacing: 0.5px; color: #888; margin-bottom: 2px;
+        }
+        .difot-gauge { position: relative; width: 140px; height: 140px; }
+        .difot-gauge svg { transform: rotate(-90deg); }
+        .difot-gauge-track { fill: none; stroke: #f0f0f0; stroke-width: 14; }
+        .difot-gauge-fill  { fill: none; stroke-width: 14; stroke-linecap: round; transition: stroke-dasharray 1s ease, stroke 0.5s ease; }
+        .difot-gauge-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; }
+        .difot-porcentaje   { font-size: 1.9rem; font-weight: 900; line-height: 1; }
+        .difot-label-gauge  { font-size: 0.6rem; color: #666; font-weight: 600; margin-top: 2px; }
+        .difot-gauges-sep {
+            width: 100%; height: 1px; background: #e5e7eb; margin: 2px 0;
+        }
+        .difot-right-col {
+            flex: 1; display: flex; flex-direction: column; gap: 14px;
+        }
+
+        .difot-barra-container { display: flex; flex-direction: column; gap: 12px; }
+        .difot-barra-item { display: flex; flex-direction: column; gap: 5px; }
+        .difot-barra-header { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 600; color: #555; }
+        .difot-barra-track { width: 100%; height: 26px; background: #e5e7eb; border-radius: 13px; overflow: hidden; }
+        .difot-barra-fill { height: 100%; border-radius: 13px; transition: width 1s ease; display: flex; align-items: center; justify-content: flex-end; padding-right: 12px; font-size: 0.72rem; font-weight: 700; color: white; pointer-events: none; }
+        .difot-barra-ok  { background: linear-gradient(90deg, #22c55e, #16a34a); }
+        .difot-barra-nok { background: linear-gradient(90deg, #D50032, #A00025); }
+
+        .difot-stats { display: flex; flex-direction: column; gap: 10px; min-width: 160px; }
+        .difot-stat-item { padding: 12px 16px; border-radius: 8px; text-align: center; border-left: 4px solid; transition: all 0.2s; }
+        .difot-stat-item.clickable { cursor: pointer; }
+        .difot-stat-item.clickable:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.12); }
+        .difot-stat-total { background: #f9fafb; border-color: #6b7280; }
+        .difot-stat-ok    { background: #f0fdf4; border-color: #22c55e; }
+        .difot-stat-ok.clickable:hover { background: #dcfce7; }
+        .difot-stat-nok   { background: #fef2f2; border-color: #D50032; }
+        .difot-stat-nok.clickable:hover { background: #fee2e2; }
+        .difot-stat-num   { font-size: 1.8rem; font-weight: 900; line-height: 1; }
+        .difot-stat-label { font-size: 0.65rem; font-weight: 600; margin-top: 3px; color: #555; }
+        .difot-stat-hint  { font-size: 0.6rem; color: #aaa; margin-top: 5px; }
+
+        .difot-ytd-gauge {
+            position: relative; width: 100px; height: 100px; flex-shrink: 0;
+        }
+        .difot-ytd-gauge svg { transform: rotate(-90deg); }
+        .difot-ytd-center {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); text-align: center;
+        }
+        .difot-ytd-pct { font-size: 1.4rem; font-weight: 900; color: #D50032; line-height: 1; }
+        .difot-ytd-lbl { font-size: 0.58rem; color: #888; font-weight: 700; margin-top: 2px; }
+        .difot-ytd-barra-wrap { }
+        .difot-ytd-barra-track { width: 100%; height: 10px; background: #e5e7eb; border-radius: 8px; overflow: hidden; }
+        .difot-ytd-barra-fill  { height: 100%; border-radius: 8px; background: linear-gradient(90deg,#D50032,#A00025); transition: width 1s ease; }
+        .difot-ytd-barra-lbl   { display: flex; justify-content: space-between; font-size: 0.7rem; font-weight: 600; color: #555; margin-bottom: 4px; }
+        .difot-ytd-stat        { text-align: center; padding: 8px 14px; border-radius: 6px; border-left: 3px solid; }
+        .difot-ytd-stat-total  { background: #f9fafb; border-color: #6b7280; }
+        .difot-ytd-stat-ok     { background: #f0fdf4; border-color: #22c55e; }
+        .difot-ytd-stat-nok    { background: #fef2f2; border-color: #D50032; }
+        .difot-ytd-stat-num    { font-size: 1.4rem; font-weight: 900; line-height: 1; }
+        .difot-ytd-stat-lbl    { font-size: 0.62rem; font-weight: 600; color: #666; margin-top: 2px; }
+        
+        .difot-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 2000; padding: 20px; }
+        .difot-modal-overlay.hidden { display: none; }
+        .difot-modal-content { background: white; border-radius: 12px; box-shadow: 0 25px 50px rgba(0,0,0,0.3); max-width: 900px; width: 100%; max-height: 85vh; overflow: hidden; display: flex; flex-direction: column; }
+        .difot-modal-header-ok  { background: linear-gradient(135deg, #22c55e, #16a34a); color: white; padding: 20px 25px; display: flex; justify-content: space-between; align-items: center; }
+        .difot-modal-header-nok { background: linear-gradient(135deg, #D50032, #A00025); color: white; padding: 20px 25px; display: flex; justify-content: space-between; align-items: center; }
+        .difot-modal-title    { font-size: 1.4rem; font-weight: 800; }
+        .difot-modal-subtitle { font-size: 0.8rem; opacity: 0.9; margin-top: 3px; }
+        .difot-modal-close    { background: rgba(255,255,255,0.25); border: none; color: white; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 1.4rem; line-height: 1; transition: background 0.2s; }
+        .difot-modal-close:hover { background: rgba(255,255,255,0.4); }
+        .difot-modal-body     { padding: 20px; overflow-y: auto; flex: 1; }
+        .difot-linea-item     { border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; transition: background 0.15s; }
+        .difot-linea-item:hover { background: #f9fafb; }
+        .difot-linea-item.ok  { border-left: 4px solid #22c55e; }
+        .difot-linea-item.nok { border-left: 4px solid #D50032; }
+        .difot-linea-nombre   { font-size: 0.9rem; font-weight: 700; color: #1f2937; margin-bottom: 4px; }
+        .difot-linea-cliente  { font-size: 0.78rem; color: #6b7280; }
+        .difot-linea-fecha    { font-size: 0.78rem; font-weight: 700; text-align: right; white-space: nowrap; padding: 4px 10px; border-radius: 12px; }
+        .difot-linea-fecha.ok  { background: #dcfce7; color: #16a34a; }
+        .difot-linea-fecha.nok { background: #fee2e2; color: #D50032; }
+
+        .report-title {
+            background: white; border-radius: 6px; padding: 20px;
+            margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+        .report-title h1 { font-size: 1.4rem; color: #333; margin-bottom: 8px; }
+        .report-title p  { color: #666; font-size: 0.85rem; }
+        .legend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 15px; }
+        .legend-item { padding: 10px 15px; border-radius: 6px; border-left: 3px solid; display: flex; align-items: center; gap: 10px; }
+        .legend-cumplido { border-color: #22c55e; background: #f0fdf4; }
+        .legend-medio    { border-color: #f59e0b; background: #fffbeb; }
+        .legend-alto     { border-color: #ED3E44; background: #fef2f2; }
+        .legend-perdida  { border-color: #1f2937; background: #f3f4f6; }
+        .legend-icon { font-size: 1.2rem; }
+        .legend-text { font-weight: 600; font-size: 0.8rem; }
+
+        .semanas-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 30px; }
+        .semana-card { background: white; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); overflow: hidden; transition: all 0.3s; }
+        .semana-card:hover { box-shadow: 0 6px 15px rgba(0,0,0,0.12); transform: translateY(-2px); }
+        .semana-header { background: linear-gradient(135deg,#ED3E44 0%,#c62d32 100%); color: white; padding: 12px; text-align: center; }
+        .semana-title  { font-size: 1rem; font-weight: 700; margin-bottom: 3px; }
+        .semana-rango  { font-size: 0.7rem; opacity: 0.95; }
+        .semana-body   { padding: 15px; }
+        .total-pedidos { text-align: center; margin-bottom: 15px; padding: 12px; background: #f9fafb; border-radius: 6px; }
+        .total-numero  { font-size: 2.5rem; font-weight: 900; color: #ED3E44; line-height: 1; }
+        .total-label   { font-size: 0.7rem; color: #666; font-weight: 600; margin-top: 3px; }
+        .total-monto   { margin-top: 10px; padding-top: 10px; border-top: 1px solid #e5e7eb; }
+        .total-monto-valor { font-size: 1.1rem; font-weight: 900; color: #ED3E44; }
+        .total-monto-label { font-size: 0.65rem; color: #666; font-weight: 600; margin-top: 2px; }
+        .progress-section { margin-bottom: 12px; padding: 6px; border-radius: 4px; transition: all 0.2s; }
+        .progress-section.clickable { cursor: pointer; }
+        .progress-section.clickable:hover { background: #f9fafb; }
+        .progress-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
+        .progress-label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
+        .progress-value { font-weight: 900; font-size: 0.75rem; }
+        .progress-bar-container { width: 100%; background: #e5e7eb; border-radius: 8px; height: 8px; overflow: hidden; }
+        .progress-bar { height: 100%; border-radius: 8px; transition: width 0.6s ease; }
+        .progress-cumplido { background: linear-gradient(90deg,#22c55e,#16a34a); }
+        .progress-medio    { background: linear-gradient(90deg,#f59e0b,#d97706); }
+        .progress-alto     { background: linear-gradient(90deg,#ED3E44,#c62d32); }
+        .progress-perdida  { background: linear-gradient(90deg,#1f2937,#111827); }
+        .progress-percent  { text-align: right; font-size: 0.65rem; margin-top: 3px; color: #666; font-weight: 600; }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+        .modal-overlay.hidden { display: none; }
+        .modal-content { background: white; border-radius: 12px; box-shadow: 0 25px 50px rgba(0,0,0,0.3); max-width: 1000px; width: 100%; max-height: 85vh; overflow: hidden; display: flex; flex-direction: column; }
+        .modal-header { background: linear-gradient(135deg,#ED3E44,#c62d32); color: white; padding: 20px 25px; display: flex; justify-content: space-between; align-items: center; }
+        .modal-title  { font-size: 1.5rem; font-weight: 700; }
+        .modal-subtitle { font-size: 0.8rem; opacity: 0.95; margin-top: 3px; }
+        .modal-close  { background: rgba(255,255,255,0.2); border: none; color: white; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 1.5rem; transition: all 0.2s; }
+        .modal-close:hover { background: rgba(255,255,255,0.3); }
+        .modal-body   { padding: 25px; overflow-y: auto; flex: 1; }
+        .pedido-item  { border: 2px solid; border-radius: 6px; padding: 15px; margin-bottom: 12px; }
+        .pedido-item.cumplido    { background: #f0fdf4; border-color: #22c55e; }
+        .pedido-item.riesgoMedio { background: #fffbeb; border-color: #f59e0b; }
+        .pedido-item.riesgoAlto  { background: #fef2f2; border-color: #ED3E44; }
+        .pedido-item.perdida     { background: #f3f4f6; border-color: #1f2937; }
+        .pedido-itemname { font-size: 1rem; font-weight: 700; margin-bottom: 8px; color: #1f2937; }
+        .pedido-fecha { font-size: 0.85rem; color: #4b5563; display: flex; align-items: center; gap: 6px; }
+        .pedido-fecha-label { font-weight: 700; }
+
+        .btn-pdf-container { margin-top: 30px; text-align: center; padding: 30px; background: white; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+        .btn-pdf { padding: 15px 40px; background: linear-gradient(135deg,#ED3E44,#c62d32); color: white; border: none; border-radius: 50px; font-weight: 700; font-size: 1rem; cursor: pointer; transition: all 0.3s; display: inline-flex; align-items: center; gap: 10px; box-shadow: 0 4px 12px rgba(237,62,68,0.3); }
+        .btn-pdf:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(237,62,68,0.4); }
+        .footer { text-align: center; padding: 20px; color: #666; font-size: 0.75rem; margin-top: 30px; }
+
+        @media print {
+            body { background: white; }
+            .header-serviall,.upload-section,.btn-pdf-container,.footer,.modal-overlay { display: none !important; }
+            .semanas-grid { grid-template-columns: repeat(5,1fr); gap: 8px; }
+            .semana-card,.difot-module { page-break-inside: avoid; }
+        }
+        @media (max-width: 1200px) {
+            .semanas-grid { grid-template-columns: repeat(3,1fr); }
+            .difot-grid { flex-direction: column; }
+        }
+        @media (max-width: 768px) {
+            .semanas-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header-serviall">
+        <div class="logo-serviall">servialL</div>
+        <div class="tagline">Somos Disponibilidad en Faena</div>
+    </div>
+
+    <div class="container">
+        <div class="upload-section">
+            <h2>📊 Cargar Reporte de Pedidos</h2>
+            <input type="file" id="fileInput" accept=".xlsx,.xls" class="file-input">
+        </div>
+
+        <div class="difot-module" id="difotModule" style="display:none;">
+            <div class="difot-header">
+                <div>
+                    <div class="difot-titulo">Módulo <span>DIFOT</span></div>
+                </div>
+            </div>
+
+            <div id="seccionTodaMeses" style="display:none;">
+                <div style="display:flex;align-items:center;gap:20px;margin-bottom:12px;flex-wrap:wrap;">
+                    <div style="display:flex;align-items:center;gap:7px;">
+                        <div style="width:12px;height:12px;border-radius:50%;background:#D50032;"></div>
+                        <span style="font-size:0.78rem;font-weight:700;color:#D50032;">DIFOT Real</span>
+                    </div>
+                    <div id="leyendaProyectado" style="display:none;align-items:center;gap:7px;">
+                        <div style="width:12px;height:12px;border-radius:50%;background:#9ca3af;border:2px dashed #9ca3af;"></div>
+                        <span style="font-size:0.78rem;font-weight:700;color:#6b7280;">DIFOT Proyectado</span>
+                    </div>
+                </div>
+                <div class="difot-meses-resumen" id="difotMesesReal" style="margin-bottom:0;"></div>
+            </div>
+
+            <div class="difot-detalle" id="difotDetalle">
+                <div class="difot-detalle-titulo" id="difotDetalleTitulo">Selecciona un mes para ver el detalle</div>
+                <div class="difot-grid">
+                    <div class="difot-gauges-col">
+                        <div class="difot-gauge-block">
+                            <div class="difot-gauge-block-label">Mes</div>
+                            <div class="difot-gauge">
+                                <svg width="140" height="140" viewBox="0 0 140 140">
+                                    <circle class="difot-gauge-track" cx="70" cy="70" r="54"/>
+                                    <circle class="difot-gauge-fill" id="difotGaugeFill" cx="70" cy="70" r="54" stroke-dasharray="0 339" stroke-dashoffset="0"/>
+                                </svg>
+                                <div class="difot-gauge-center">
+                                    <div class="difot-porcentaje" id="difotPorcentaje" style="color:#D50032">—</div>
+                                    <div class="difot-label-gauge">DIFOT</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="difot-gauges-sep"></div>
+                        <div class="difot-gauge-block" id="difotYtdWrapper" style="display:none;">
+                            <div class="difot-gauge-block-label">Year To Date <span id="ytdRangoLbl" style="font-weight:400;text-transform:none;letter-spacing:0;"></span></div>
+                            <div class="difot-ytd-gauge">
+                                <svg width="100" height="100" viewBox="0 0 100 100">
+                                    <circle fill="none" stroke="#f0f0f0" stroke-width="11" cx="50" cy="50" r="39"/>
+                                    <circle fill="none" stroke="#D50032" stroke-width="11" stroke-linecap="round"
+                                            id="ytdGaugeFill" cx="50" cy="50" r="39"
+                                            stroke-dasharray="0 245" stroke-dashoffset="0"
+                                            style="transition: stroke-dasharray 1s ease;"/>
+                                </svg>
+                                <div class="difot-ytd-center">
+                                    <div class="difot-ytd-pct" id="ytdPct">—</div>
+                                    <div class="difot-ytd-lbl">YTD</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="difot-right-col">
+                        <div class="difot-barra-container">
+                            <div class="difot-barra-item">
+                                <div class="difot-barra-header" style="display:none;">
+                                    <span>✅ Líneas a tiempo</span><span id="difotCumplidoN">—</span>
+                                </div>
+                                <div class="difot-barra-track">
+                                    <div class="difot-barra-fill difot-barra-ok" id="difotBarraOk" style="width:0%"></div>
+                                </div>
+                            </div>
+                            <div class="difot-barra-item">
+                                <div class="difot-barra-header" style="display:none;">
+                                    <span>🚨 Líneas vencidas</span><span id="difotVencidaN">—</span>
+                                </div>
+                                <div class="difot-barra-track">
+                                    <div class="difot-barra-fill difot-barra-nok" id="difotBarraNok" style="width:0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="difot-stats" style="flex-direction:row;flex-wrap:wrap;gap:8px;min-width:unset;">
+                            <div class="difot-stat-item difot-stat-total" style="flex:1;min-width:80px;">
+                                <div class="difot-stat-num" id="difotTotal" style="color:#6b7280">—</div>
+                                <div class="difot-stat-label">Total Mes</div>
+                            </div>
+                            <div class="difot-stat-item difot-stat-ok clickable" style="flex:1;min-width:80px;" onclick="abrirDifotModal('ok')" title="Ver líneas a tiempo">
+                                <div class="difot-stat-num" id="difotOk" style="color:#16a34a">—</div>
+                                <div class="difot-stat-label">A Tiempo</div>
+                                <div class="difot-stat-hint">👆 ver</div>
+                            </div>
+                            <div class="difot-stat-item difot-stat-nok clickable" style="flex:1;min-width:80px;" onclick="abrirDifotModal('nok')" title="Ver líneas vencidas">
+                                <div class="difot-stat-num" id="difotNok" style="color:#D50032">—</div>
+                                <div class="difot-stat-label">Vencidas</div>
+                                <div class="difot-stat-hint">👆 ver</div>
+                            </div>
+                        </div>
+
+                        <div style="height:1px;background:#e5e7eb;margin:2px 0;"></div>
+
+                        <div class="difot-barra-container">
+                            <div class="difot-barra-item">
+                                <div class="difot-ytd-barra-lbl">
+                                    <span style="font-size:0.7rem;font-weight:700;color:#555;">✅ A tiempo (YTD)</span>
+                                    <span id="ytdOkN" style="font-size:0.7rem;font-weight:700;color:#555;">—</span>
+                                </div>
+                                <div class="difot-ytd-barra-track">
+                                    <div class="difot-ytd-barra-fill" id="ytdBarraOk" style="width:0%;background:linear-gradient(90deg,#22c55e,#16a34a);"></div>
+                                </div>
+                            </div>
+                            <div class="difot-barra-item" style="margin-top:4px;">
+                                <div class="difot-ytd-barra-lbl">
+                                    <span style="font-size:0.7rem;font-weight:700;color:#555;">🚨 Vencidas (YTD)</span>
+                                    <span id="ytdNokN" style="font-size:0.7rem;font-weight:700;color:#555;">—</span>
+                                </div>
+                                <div class="difot-ytd-barra-track">
+                                    <div class="difot-ytd-barra-fill" id="ytdBarraNok" style="width:0%;"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <div class="difot-ytd-stat difot-ytd-stat-total" style="flex:1;min-width:80px;">
+                                <div class="difot-ytd-stat-num" id="ytdTotal" style="color:#6b7280">—</div>
+                                <div class="difot-ytd-stat-lbl">Total YTD</div>
+                            </div>
+                            <div class="difot-ytd-stat difot-ytd-stat-ok" style="flex:1;min-width:80px;">
+                                <div class="difot-ytd-stat-num" id="ytdOk" style="color:#16a34a">—</div>
+                                <div class="difot-ytd-stat-lbl">A Tiempo YTD</div>
+                            </div>
+                            <div class="difot-ytd-stat difot-ytd-stat-nok" style="flex:1;min-width:80px;">
+                                <div class="difot-ytd-stat-num" id="ytdNok" style="color:#D50032">—</div>
+                                <div class="difot-ytd-stat-lbl">Vencidas YTD</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="report-title">
+            <h1>Reporte de Estatus de Pedidos</h1>
+            <p>Visualización por semana — Haz clic en las categorías para ver detalle</p>
+            <div class="legend-grid">
+                <div class="legend-item legend-cumplido"><div class="legend-icon">✅</div><div class="legend-text" style="color:#16a34a;">Cumplido (R = "Si")</div></div>
+                <div class="legend-item legend-medio"><div class="legend-icon">⚠️</div><div class="legend-text" style="color:#d97706;">Riesgo Medio (&gt;7 días)</div></div>
+                <div class="legend-item legend-alto"><div class="legend-icon">🚨</div><div class="legend-text" style="color:#D50032;">Riesgo Alto (≤7 días)</div></div>
+                <div class="legend-item legend-perdida"><div class="legend-icon">❌</div><div class="legend-text" style="color:#1f2937;">Perdida (Vencida)</div></div>
+            </div>
+        </div>
+
+        <div id="reporteContainer"></div>
+
+        <div id="btnPdfContainer" class="btn-pdf-container" style="display:none;">
+            <button id="btnPDF" class="btn-pdf"><span>📥</span><span>Descargar Reporte PDF</span></button>
+        </div>
+        <div class="footer"><p>© COPYRIGHT 2021 - SERVIALL</p></div>
+
+        <div id="difotModalOverlay" class="difot-modal-overlay hidden">
+            <div class="difot-modal-content">
+                <div id="difotModalHeader" class="difot-modal-header-ok">
+                    <div>
+                        <div class="difot-modal-title" id="difotModalTitle"></div>
+                        <div class="difot-modal-subtitle" id="difotModalSubtitle"></div>
+                    </div>
+                    <button class="difot-modal-close" onclick="cerrarDifotModal()">×</button>
+                </div>
+                <div class="difot-modal-body" id="difotModalBody"></div>
+            </div>
+        </div>
+
+        <div id="modalOverlay" class="modal-overlay hidden">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <div class="modal-title" id="modalTitle"></div>
+                        <div class="modal-subtitle" id="modalSubtitle"></div>
+                    </div>
+                    <button class="modal-close" onclick="cerrarModal()">×</button>
+                </div>
+                <div class="modal-body" id="modalBody"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let resumenGlobal = null;
+        let pedidosDetalleGlobal = null;
+        let difotDataGlobal = {};
+        const MESES_LABEL = {
+            'Ene2026':'Enero 2026','Feb2026':'Febrero 2026','Mar2026':'Marzo 2026',
+            'Abr2026':'Abril 2026','May2026':'Mayo 2026','Jun2026':'Junio 2026',
+            'Jul2026':'Julio 2026','Ago2026':'Agosto 2026','Sep2026':'Septiembre 2026',
+            'Oct2026':'Octubre 2026','Nov2026':'Noviembre 2026','Dic2026':'Diciembre 2026'
+        };
+        const ORDEN_MESES = ['Ene2026','Feb2026','Mar2026','Abr2026','May2026','Jun2026',
+                             'Jul2026','Ago2026','Sep2026','Oct2026','Nov2026','Dic2026'];
+        function formatearMoneda(v) {
+            return new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',minimumFractionDigits:0}).format(v);
+        }
+        function getMesKey(fechaRaw) {
+            if (!fechaRaw) return null;
+            let d;
+            if (typeof fechaRaw === 'number') {
+                const ms = Math.round((fechaRaw - 25569) * 86400 * 1000);
+                d = new Date(ms);
+                const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+                return `${meses[d.getUTCMonth()]}${d.getUTCFullYear()}`;
+            } else {
+                d = new Date(fechaRaw);
+                const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+                return `${meses[d.getMonth()]}${d.getFullYear()}`;
+            }
+        }
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    const data = new Uint8Array(event.target.result);
+                    const wb = XLSX.read(data, {type:'array'});
+                    const wsHoja1 = wb.Sheets[wb.SheetNames[0]];
+                    const jsonHoja1 = XLSX.utils.sheet_to_json(wsHoja1, {header:1, raw:true});
+                    const nombreHoja2 = wb.SheetNames[1];
+                    const wsTotal = wb.Sheets[nombreHoja2];
+                    const jsonTotal = XLSX.utils.sheet_to_json(wsTotal, {header:1, raw:true});
+                    const totalPorMes = {};
+                    for (let i = 1; i < jsonTotal.length; i++) {
+                        const row = jsonTotal[i];
+                        const mesKey = row[5];
+                        if (!mesKey || !ORDEN_MESES.includes(mesKey)) continue;
+                        totalPorMes[mesKey] = (totalPorMes[mesKey] || 0) + 1;
+                    }
+                    const vencidasPorMes = {};
+                    const lineasOkPorMes = {};
+                    const lineasDetallePorMes = {};
+                    const headersH1 = jsonHoja1[0];
+                    let itemNameCol = -1, fechaVencCol = 25;
+                    for (let i = 0; i < headersH1.length; i++) {
+                        const h = headersH1[i] ? headersH1[i].toString().toLowerCase() : '';
+                        if (h.includes('itemname')) itemNameCol = i;
+                    }
+                    for (let i = 1; i < jsonHoja1.length; i++) {
+                        const row = jsonHoja1[i];
+                        const estatus = String(row[3] || '').trim();
+                        const fechaRaw = row[fechaVencCol];
+                        const mesKey = getMesKey(fechaRaw);
+                        if (!mesKey) continue;
+                        const itemName = row[itemNameCol] || 'Sin nombre';
+                        const cliente  = row[6] || '—';
+                        let fechaStr = '—';
+                        if (typeof fechaRaw === 'number') {
+                            const _fd = new Date(Math.round((fechaRaw - 25569) * 86400 * 1000));
+                            const _fl = new Date(_fd.getUTCFullYear(), _fd.getUTCMonth(), _fd.getUTCDate());
+                            fechaStr = _fl.toLocaleDateString('es-CL');
+                        } else if (fechaRaw) {
+                            fechaStr = new Date(fechaRaw).toLocaleDateString('es-CL');
+                        }
+                        if (!lineasDetallePorMes[mesKey]) lineasDetallePorMes[mesKey] = {ok:[], nok:[]};
+                        if (estatus === 'Vencida') {
+                            if (!vencidasPorMes[mesKey]) vencidasPorMes[mesKey] = 0;
+                            vencidasPorMes[mesKey]++;
+                            lineasDetallePorMes[mesKey].nok.push({itemName, cliente, fechaStr});
+                        } else {
+                            if (!lineasOkPorMes[mesKey]) lineasOkPorMes[mesKey] = 0;
+                            lineasOkPorMes[mesKey]++;
+                            lineasDetallePorMes[mesKey].ok.push({itemName, cliente, fechaStr});
+                        }
+                    }
+                    difotDataGlobal = {};
+                    const mesesRelevantes = ORDEN_MESES.filter(m => totalPorMes[m] > 0);
+                    for (const mes of mesesRelevantes) {
+                        const total    = totalPorMes[mes] || 0;
+                        const vencidas = vencidasPorMes[mes] || 0;
+                        const atiempo  = total - vencidas;
+                        const difot    = total > 0 ? Math.round(((total - vencidas) / total) * 100) : 100;
+                        const detalle  = lineasDetallePorMes[mes] || {ok:[], nok:[]};
+                        difotDataGlobal[mes] = { total, vencidas, atiempo, difot, detalle };
+                    }
+                    const resumen = {};
+                    const pedidosDetalle = {};
+                    for (let s = 0; s < 5; s++) {
+                        resumen[s] = {cumplido:0, riesgoMedio:0, riesgoAlto:0, perdida:0, total:0, montoTotal:0};
+                        pedidosDetalle[s] = {cumplido:[], riesgoMedio:[], riesgoAlto:[], perdida:[]};
+                    }
+                    const hoy = new Date('2026-02-16');
+                    let montoCol = -1;
+                    for (let i = 0; i < headersH1.length; i++) {
+                        const h = headersH1[i] ? headersH1[i].toString().toLowerCase() : '';
+                        if (h.includes('total') && h.includes('ov') && h.includes('abierto')) montoCol = i;
+                    }
+                    for (let i = 1; i < jsonHoja1.length; i++) {
+                        const row = jsonHoja1[i];
+                        const cumplido = row[17];
+                        const estatusMacro = String(row[3] || '').trim();
+                        const fechaRaw = row[25];
+                        if (!fechaRaw) continue;
+                        let fecha;
+                        if (typeof fechaRaw === 'number') {
+                            const _d = new Date(Math.round((fechaRaw - 25569) * 86400 * 1000));
+                            fecha = new Date(_d.getUTCFullYear(), _d.getUTCMonth(), _d.getUTCDate());
+                        } else {
+                            fecha = new Date(fechaRaw);
+                        }
+                        let semana = -1;
+                        if (fecha >= new Date('2026-02-16') && fecha <= new Date('2026-02-22')) semana = 0;
+                        else if (fecha >= new Date('2026-02-23') && fecha <= new Date('2026-03-01')) semana = 1;
+                        else if (fecha >= new Date('2026-03-02') && fecha <= new Date('2026-03-08')) semana = 2;
+                        else if (fecha >= new Date('2026-03-09') && fecha <= new Date('2026-03-15')) semana = 3;
+                        else if (fecha >= new Date('2026-03-16') && fecha <= new Date('2026-03-22')) semana = 4;
+                        const esCumplido = String(cumplido||'').toLowerCase().trim() === 'si';
+                        const esVencida  = estatusMacro === 'Vencida';
+                        if (semana < 0 && !esVencida) continue;
+                        const itemName = itemNameCol >= 0 ? (row[itemNameCol]||'Sin nombre') : 'Sin nombre';
+                        const monto = montoCol >= 0 ? (parseFloat(String(row[montoCol]).replace(/[^0-9.-]/g,'')) || 0) : 0;
+                        const pedido = { itemName, fechaVencimiento: fecha.toLocaleDateString('es-CL') };
+                        if (semana >= 0) {
+                            let dias = 0, d = new Date(hoy);
+                            while (d <= fecha) {
+                                if (d.getDay() !== 0 && d.getDay() !== 6) dias++;
+                                d.setDate(d.getDate() + 1);
+                            }
+                            resumen[semana].montoTotal += monto;
+                            if (esVencida) {
+                                resumen[semana].perdida++;
+                                pedidosDetalle[semana].perdida.push(pedido);
+                            } else if (esCumplido) {
+                                resumen[semana].cumplido++;
+                                pedidosDetalle[semana].cumplido.push(pedido);
+                            } else if (dias > 7) {
+                                resumen[semana].riesgoMedio++;
+                                pedidosDetalle[semana].riesgoMedio.push(pedido);
+                            } else {
+                                resumen[semana].riesgoAlto++;
+                                pedidosDetalle[semana].riesgoAlto.push(pedido);
+                            }
+                            resumen[semana].total++;
+                        }
+                    }
+                    resumenGlobal = resumen;
+                    pedidosDetalleGlobal = pedidosDetalle;
+                    renderReporte(resumen);
+                    renderDifotMeses();
+                    calcularYTD();
+                    document.getElementById('difotModule').style.display = 'block';
+                    document.getElementById('btnPdfContainer').style.display = 'block';
+                    const primerMes = mesesRelevantes[mesesRelevantes.length - 1];
+                    if (primerMes) seleccionarMes(primerMes);
+                } catch(err) { alert('Error al procesar: ' + err.message + '\n' + err.stack); }
+            };
+            reader.readAsArrayBuffer(file);
+        });
+        let mesActivoDifot = null;
+        function abrirDifotModal(tipo) {
+            if (!mesActivoDifot || !difotDataGlobal[mesActivoDifot]) return;
+            const d = difotDataGlobal[mesActivoDifot];
+            const mesLabel = MESES_LABEL[mesActivoDifot] || mesActivoDifot;
+            const esOk = tipo === 'ok';
+            const header = document.getElementById('difotModalHeader');
+            header.className = esOk ? 'difot-modal-header-ok' : 'difot-modal-header-nok';
+            document.getElementById('difotModalTitle').textContent = esOk
+                ? '✅ Líneas a tiempo'
+                : '🚨 Líneas vencidas';
+            document.getElementById('difotModalSubtitle').textContent =
+                `${mesLabel} · ${esOk ? d.detalle.ok.length : d.detalle.nok.length} líneas`;
+            const lineas = esOk ? d.detalle.ok : d.detalle.nok;
+            const cls    = esOk ? 'ok' : 'nok';
+            if (lineas.length === 0) {
+                document.getElementById('difotModalBody').innerHTML =
+                    `<div style="text-align:center;padding:40px;color:#888;">No hay líneas ${esOk ? 'a tiempo' : 'vencidas'} en este mes.</div>`;
+            } else {
+                document.getElementById('difotModalBody').innerHTML = lineas.map((l, idx) => `
+                    <div class="difot-linea-item ${cls}">
+                        <div>
+                            <div class="difot-linea-nombre">${idx+1}. ${l.itemName}</div>
+                            <div class="difot-linea-cliente">👤 ${l.cliente}</div>
+                        </div>
+                        <div class="difot-linea-fecha ${cls}">📅 ${l.fechaStr}</div>
+                    </div>`).join('');
+            }
+            document.getElementById('difotModalOverlay').classList.remove('hidden');
+        }
+        function cerrarDifotModal() {
+            document.getElementById('difotModalOverlay').classList.add('hidden');
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('difotModalOverlay').addEventListener('click', function(e) {
+                if (e.target === this) cerrarDifotModal();
+            });
+        });
+        function calcularYTD() {
+            const hoyMes = getMesKey(new Date());
+            const idxHoy = ORDEN_MESES.indexOf(hoyMes);
+            const mesesYTD = ORDEN_MESES.filter(m => {
+                const idx = ORDEN_MESES.indexOf(m);
+                return difotDataGlobal[m] && idx <= idxHoy;
+            });
+            if (mesesYTD.length === 0) return;
+            let totalAcum = 0, vencidasAcum = 0;
+            for (const m of mesesYTD) {
+                totalAcum    += difotDataGlobal[m].total;
+                vencidasAcum += difotDataGlobal[m].vencidas;
+            }
+            const atiempoAcum = totalAcum - vencidasAcum;
+            const difotYTD    = totalAcum > 0 ? Math.round((atiempoAcum / totalAcum) * 100) : 100;
+            const primerMes = MESES_LABEL[mesesYTD[0]] || mesesYTD[0];
+            const ultimoMes = MESES_LABEL[mesesYTD[mesesYTD.length-1]] || mesesYTD[mesesYTD.length-1];
+            const rangoLbl  = mesesYTD.length === 1 ? primerMes : `${primerMes} → ${ultimoMes}`;
+            document.getElementById('ytdRangoLbl').textContent = `(${rangoLbl})`;
+            const circ = 2 * Math.PI * 39;
+            const fill = (difotYTD / 100) * circ;
+            document.getElementById('ytdGaugeFill').style.strokeDasharray = `${fill} ${circ}`;
+            document.getElementById('ytdPct').textContent = difotYTD + '%';
+            const pctOk  = totalAcum > 0 ? Math.round((atiempoAcum / totalAcum) * 100) : 0;
+            const pctNok = totalAcum > 0 ? Math.round((vencidasAcum / totalAcum) * 100) : 0;
+            document.getElementById('ytdBarraOk').style.width  = pctOk  + '%';
+            document.getElementById('ytdBarraNok').style.width = pctNok + '%';
+            document.getElementById('ytdOkN').textContent  = `${atiempoAcum} líneas (${pctOk}%)`;
+            document.getElementById('ytdNokN').textContent = `${vencidasAcum} líneas (${pctNok}%)`;
+            document.getElementById('ytdTotal').textContent = totalAcum;
+            document.getElementById('ytdOk').textContent    = atiempoAcum;
+            document.getElementById('ytdNok').textContent   = vencidasAcum;
+            document.getElementById('difotYtdWrapper').style.display = 'flex';
+        }
+        function renderDifotMeses() {
+            const hoyMes = getMesKey(new Date());
+            const idxHoy = ORDEN_MESES.indexOf(hoyMes);
+            const meses = ORDEN_MESES.filter(m => difotDataGlobal[m]);
+            const mesesReal = meses.filter(m => ORDEN_MESES.indexOf(m) <= idxHoy);
+            const mesesProy = meses.filter(m => ORDEN_MESES.indexOf(m) >  idxHoy);
+            function buildCards(lista, proyectado) {
+                return lista.map(mes => {
+                    const d = difotDataGlobal[mes];
+                    const color = proyectado ? '#6b7280' : '#D50032';
+                    const cls   = proyectado ? 'proyectado' : '';
+                    const etiq  = proyectado
+                        ? `${d.total} líneas previstas`
+                        : `${d.total} líneas · ${d.vencidas} vencidas`;
+                    return `
+                        <div class="difot-mes-card ${cls}" id="card-${mes}" onclick="seleccionarMes('${mes}')">
+                            <div class="difot-mes-card-titulo">${MESES_LABEL[mes] || mes}</div>
+                            <div class="difot-mes-card-pct" style="color:${color}">${d.difot}%</div>
+                            <div class="difot-mes-card-lineas">${etiq}</div>
+                            <div class="difot-mes-card-bar" style="width:${d.difot}%;background:${color};"></div>
+                        </div>`;
+                }).join('');
+            }
+            const realHTML = buildCards(mesesReal, false);
+            const proyHTML = buildCards(mesesProy, true);
+            let filaHTML = realHTML;
+            if (mesesProy.length > 0) {
+                filaHTML += `<div style="width:1px;background:#d1d5db;margin:0 12px;align-self:stretch;min-height:80px;flex-shrink:0;"></div>`;
+                filaHTML += proyHTML;
+                document.getElementById('leyendaProyectado').style.display = 'flex';
+            }
+            document.getElementById('difotMesesReal').innerHTML = filaHTML || '<div style="font-size:0.8rem;color:#aaa;padding:10px;">Sin datos</div>';
+            document.getElementById('seccionTodaMeses').style.display = 'block';
+        }
+        function seleccionarMes(mes) {
+            mesActivoDifot = mes;
+            document.querySelectorAll('.difot-mes-card').forEach(c => c.classList.remove('active'));
+            const card = document.getElementById('card-' + mes);
+            if (card) card.classList.add('active');
+            const d = difotDataGlobal[mes];
+            if (!d) return;
+            const color = '#D50032';
+            const circunferencia = 2 * Math.PI * 54;
+            const fill = (d.difot / 100) * circunferencia;
+            document.getElementById('difotDetalleTitulo').textContent = `Detalle DIFOT — ${MESES_LABEL[mes] || mes}`;
+            document.getElementById('difotPorcentaje').textContent = d.difot + '%';
+            document.getElementById('difotPorcentaje').style.color = color;
+            const gauge = document.getElementById('difotGaugeFill');
+            gauge.style.strokeDasharray = `${fill} ${circunferencia}`;
+            gauge.style.stroke = color;
+            const pctOk  = d.total > 0 ? Math.round((d.atiempo / d.total) * 100) : 0;
+            const pctNok = d.total > 0 ? Math.round((d.vencidas / d.total) * 100) : 0;
+            const barOk = document.getElementById('difotBarraOk');
+            barOk.style.width = pctOk + '%';
+            barOk.textContent = pctOk > 5 ? pctOk + '%' : '';
+            const barNok = document.getElementById('difotBarraNok');
+            barNok.style.width = pctNok + '%';
+            barNok.textContent = pctNok > 5 ? pctNok + '%' : '';
+            document.getElementById('difotCumplidoN').textContent = `${d.atiempo} líneas (${pctOk}%)`;
+            document.getElementById('difotVencidaN').textContent   = `${d.vencidas} líneas (${pctNok}%)`;
+            document.getElementById('difotTotal').textContent = d.total;
+            document.getElementById('difotOk').textContent   = d.atiempo;
+            document.getElementById('difotNok').textContent   = d.vencidas;
+        }
+        function renderReporte(resumen) {
+            let html = '<div class="semanas-grid">';
+            const rangos = ['16-22 Feb','23 Feb-01 Mar','02-08 Mar','09-15 Mar','16-22 Mar'];
+            for (let s = 0; s < 5; s++) {
+                const d = resumen[s];
+                const pC = d.total?Math.round(d.cumplido/d.total*100):0;
+                const pM = d.total?Math.round(d.riesgoMedio/d.total*100):0;
+                const pA = d.total?Math.round(d.riesgoAlto/d.total*100):0;
+                const pP = d.total?Math.round(d.perdida/d.total*100):0;
+                html += `<div class="semana-card">
+                    <div class="semana-header">
+                        <div class="semana-title">Semana ${s===0?'0':'+'+s}</div>
+                        <div class="semana-rango">${rangos[s]}</div>
+                    </div>
+                    <div class="semana-body">
+                        <div class="total-pedidos">
+                            <div class="total-numero">${d.total}</div>
+                            <div class="total-label">Pedidos</div>
+                            <div class="total-monto">
+                                <div class="total-monto-valor">${formatearMoneda(d.montoTotal)}</div>
+                                <div class="total-monto-label">Total $OV Abierto</div>
+                            </div>
+                        </div>
+                        <div class="progress-section ${d.cumplido>0?'clickable':''}" ${d.cumplido>0?`onclick="abrirModal(${s},'cumplido')"`:''}>
+                            <div class="progress-header">
+                                <span class="progress-label" style="color:#16a34a;">CUMPLIDOS</span>
+                                <span class="progress-value" style="color:#16a34a;">${d.cumplido}</span>
+                            </div>
+                            <div class="progress-bar-container"><div class="progress-bar progress-cumplido" style="width:${pC}%"></div></div>
+                            <div class="progress-percent">${pC}%</div>
+                        </div>
+                        <div class="progress-section ${d.riesgoMedio>0?'clickable':''}" ${d.riesgoMedio>0?`onclick="abrirModal(${s},'riesgoMedio')"`:''}>
+                            <div class="progress-header">
+                                <span class="progress-label" style="color:#d97706;">RIESGO MEDIO</span>
+                                <span class="progress-value" style="color:#d97706;">${d.riesgoMedio}</span>
+                            </div>
+                            <div class="progress-bar-container"><div class="progress-bar progress-medio" style="width:${pM}%"></div></div>
+                            <div class="progress-percent">${pM}%</div>
+                        </div>
+                        <div class="progress-section ${d.riesgoAlto>0?'clickable':''}" ${d.riesgoAlto>0?`onclick="abrirModal(${s},'riesgoAlto')"`:''}>
+                            <div class="progress-header">
+                                <span class="progress-label" style="color:#D50032;">RIESGO ALTO</span>
+                                <span class="progress-value" style="color:#D50032;">${d.riesgoAlto}</span>
+                            </div>
+                            <div class="progress-bar-container"><div class="progress-bar progress-alto" style="width:${pA}%"></div></div>
+                            <div class="progress-percent">${pA}%</div>
+                        </div>
+                        <div class="progress-section ${d.perdida>0?'clickable':''}" ${d.perdida>0?`onclick="abrirModal(${s},'perdida')"`:''}>
+                            <div class="progress-header">
+                                <span class="progress-label" style="color:#1f2937;">PERDIDA</span>
+                                <span class="progress-value" style="color:#1f2937;">${d.perdida}</span>
+                            </div>
+                            <div class="progress-bar-container"><div class="progress-bar progress-perdida" style="width:${pP}%"></div></div>
+                            <div class="progress-percent">${pP}%</div>
+                        </div>
+                    </div>
+                </div>`;
+            }
+            html += '</div>';
+            document.getElementById('reporteContainer').innerHTML = html;
+        }
+        function abrirModal(semana, tipo) {
+            const titulos = {cumplido:'✅ Pedidos Cumplidos', riesgoMedio:'⚠️ Pedidos en Riesgo Medio', riesgoAlto:'🚨 Pedidos en Riesgo Alto', perdida:'❌ Pedidos Perdidos (Vencidos)'};
+            document.getElementById('modalTitle').textContent = titulos[tipo];
+            document.getElementById('modalSubtitle').textContent = `Semana ${semana===0?'0':'+'+semana}`;
+            const pedidos = pedidosDetalleGlobal[semana][tipo];
+            document.getElementById('modalBody').innerHTML = pedidos.map(p => `
+                <div class="pedido-item ${tipo}">
+                    <div class="pedido-itemname">${p.itemName}</div>
+                    <div class="pedido-fecha"><span class="pedido-fecha-label">📅 Fecha de vencimiento:</span><span>${p.fechaVencimiento}</span></div>
+                </div>`).join('');
+            document.getElementById('modalOverlay').classList.remove('hidden');
+        }
+        function cerrarModal() { document.getElementById('modalOverlay').classList.add('hidden'); }
+        document.getElementById('modalOverlay').addEventListener('click', function(e) { if(e.target===this) cerrarModal(); });
+        document.getElementById('btnPDF').addEventListener('click', () => window.print());
+    </script>
+</body>
+</html>
